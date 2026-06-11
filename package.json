@@ -1,0 +1,24 @@
+{
+  "name": "reach-task",
+  "version": "0.1.0",
+  "description": "Dependency-free browser framework for centre-out reaching / sensorimotor adaptation experiments.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/test_geometry.mjs tests/test_perturbations.mjs tests/test_experiment.mjs",
+    "simulate": "node tools/simulate.mjs configs/visuomotor_rotation.json sim_trials.csv",
+    "serve": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "sensorimotor adaptation",
+    "motor learning",
+    "reaching",
+    "visuomotor rotation",
+    "error clamp",
+    "psychophysics",
+    "online experiment"
+  ],
+  "author": "Adarsh Kumar <adarsh.kumar@queensu.ca>",
+  "license": "MIT",
+  "homepage": "https://babaadarsh.github.io/reach-task/",
+  "repository": { "type": "git", "url": "https://github.com/BabaAdarsh/reach-task.git" }
+}

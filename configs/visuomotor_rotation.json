@@ -1,0 +1,31 @@
+{
+  "name": "Visuomotor rotation (45 deg, abrupt)",
+  "seed": 1,
+  "reference": "Krakauer et al.; Smith, Ghazizadeh & Shadmehr 2006",
+  "phases": [
+    {
+      "name": "baseline",
+      "targets": [45, 135, 225, 315],
+      "cycles": 5,
+      "order": "random",
+      "perturbation": { "type": "none" },
+      "feedback": "online"
+    },
+    {
+      "name": "adaptation",
+      "targets": [45, 135, 225, 315],
+      "cycles": 20,
+      "order": "random",
+      "perturbation": { "type": "rotation", "size": 45, "schedule": "abrupt" },
+      "feedback": "online"
+    },
+    {
+      "name": "washout",
+      "targets": [45, 135, 225, 315],
+      "cycles": 8,
+      "order": "random",
+      "perturbation": { "type": "none" },
+      "feedback": "none"
+    }
+  ]
+}

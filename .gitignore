@@ -1,0 +1,8 @@
+node_modules/
+*.log
+sim_trials.csv
+sim_*.csv
+out.csv
+.DS_Store
+figures/*.png
+!figures/learning_curve.png

@@ -1,0 +1,24 @@
+{
+  "name": "Mirror reversal (de novo learning)",
+  "seed": 4,
+  "reference": "de novo learning; mirror-reversal adaptation",
+  "instructions": "The cursor is mirror-flipped left-right. Find a new way to hit the targets.",
+  "phases": [
+    {
+      "name": "baseline",
+      "targets": [60, 120, 240, 300],
+      "cycles": 5,
+      "order": "random",
+      "perturbation": { "type": "none" },
+      "feedback": "online"
+    },
+    {
+      "name": "mirror",
+      "targets": [60, 120, 240, 300],
+      "cycles": 25,
+      "order": "random",
+      "perturbation": { "type": "mirror", "axisDeg": 90 },
+      "feedback": "online"
+    }
+  ]
+}

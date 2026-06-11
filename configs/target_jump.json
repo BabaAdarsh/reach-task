@@ -1,0 +1,23 @@
+{
+  "name": "Mid-reach target jump (20 deg)",
+  "seed": 3,
+  "reference": "online feedback control; double-step paradigm",
+  "phases": [
+    {
+      "name": "baseline",
+      "targets": [90],
+      "cycles": 8,
+      "order": "fixed",
+      "perturbation": { "type": "none" },
+      "feedback": "online"
+    },
+    {
+      "name": "jump",
+      "targets": [90],
+      "cycles": 24,
+      "order": "fixed",
+      "perturbation": { "type": "target_jump", "jumpDeg": 20, "jumpAtRadiusFrac": 0.35 },
+      "feedback": "online"
+    }
+  ]
+}

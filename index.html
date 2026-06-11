@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>reach-task — browser sensorimotor adaptation</title>
+<style>
+  :root { --accent:#0e6e6b; --ink:#1d2b35; --muted:#5b6b76; --rule:#dfe6e9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",sans-serif; color:var(--ink); background:#f6f8f8; }
+  header { padding:14px 20px; border-bottom:1px solid var(--rule); display:flex; gap:16px; align-items:center; flex-wrap:wrap; background:#fff; }
+  header h1 { font-size:1.05rem; margin:0; }
+  header .sub { color:var(--muted); font-size:.85rem; }
+  .controls { display:flex; gap:10px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+  select, button { font:inherit; padding:7px 12px; border:1px solid var(--rule); border-radius:7px; background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .wrap { display:grid; grid-template-columns:1fr 300px; gap:16px; padding:16px 20px; }
+  @media (max-width:840px){ .wrap{ grid-template-columns:1fr; } }
+  .stage { background:#fff; border:1px solid var(--rule); border-radius:12px; overflow:hidden; }
+  canvas { width:100%; height:62vh; min-height:380px; display:block; touch-action:none; cursor:none; }
+  .panel { background:#fff; border:1px solid var(--rule); border-radius:12px; padding:14px 16px; }
+  .panel h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:.2rem 0 .6rem; }
+  .stat { display:flex; justify-content:space-between; font-size:.9rem; padding:3px 0; border-bottom:1px dashed var(--rule); }
+  .desc { color:var(--muted); font-size:.85rem; line-height:1.5; }
+  #plot { width:100%; height:150px; margin-top:8px; }
+  .note { font-size:.8rem; color:var(--muted); padding:0 20px 24px; }
+  code { background:#eef3f3; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>reach-task</h1>
+    <div class="sub">A browser framework for sensorimotor adaptation experiments</div>
+  </div>
+  <div class="controls">
+    <label class="sub" for="proto">Protocol</label>
+    <select id="proto">
+      <option value="visuomotor_rotation">Visuomotor rotation (45°)</option>
+      <option value="error_clamp">Error-clamp (implicit, 15°)</option>
+      <option value="target_jump">Target jump (online control)</option>
+      <option value="mirror_reversal">Mirror reversal (de novo)</option>
+    </select>
+    <button id="startBtn" class="primary">Start</button>
+    <button id="csvBtn" disabled>Download CSV</button>
+    <button id="jsonBtn" disabled>JSON</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stage"><canvas id="cv"></canvas></div>
+  <div class="panel">
+    <h2>Current protocol</h2>
+    <p id="protoDesc" class="desc"></p>
+    <h2>Live</h2>
+    <div class="stat"><span>Trial</span><span id="sTrial">–</span></div>
+    <div class="stat"><span>Phase</span><span id="sPhase">–</span></div>
+    <div class="stat"><span>Hand angle @ peak vel</span><span id="sAngle">–</span></div>
+    <div class="stat"><span>Reaction time</span><span id="sRT">–</span></div>
+    <h2>Adaptation</h2>
+    <canvas id="plot"></canvas>
+    <p class="desc">Hand angle (°) vs trial. Adaptation = the curve bending away from 0 to oppose the perturbation.</p>
+  </div>
+</div>
+
+<p class="note">
+  Move the cursor to the centre, hold, then reach straight through the orange target.
+  Best on a trackpad, mouse, or touchscreen/tablet. Data never leaves your device — use
+  <b>Download CSV</b> to save it. Protocols are plain JSON in <code>configs/</code>.
+</p>
+
+<script type="module">
+import { buildTrials } from "./src/experiment.js";
+import { ReachTask } from "./src/engine.js";
+
+const DESCRIPTIONS = {
+  visuomotor_rotation: "Cursor feedback is rotated 45° about the start. Participants gradually adapt their reaches to oppose it, then show after-effects on washout.",
+  error_clamp: "Task-irrelevant clamped feedback: the cursor moves at a fixed 15° offset regardless of where the hand goes, and participants are told to ignore it and aim straight. Reaches nonetheless drift — the signature of implicit recalibration (Morehead et al., 2017).",
+  target_jump: "The target steps 20° mid-reach. Veridical cursor. Probes rapid online feedback control rather than trial-to-trial adaptation.",
+  mirror_reversal: "Cursor is mirror-reflected across the vertical axis — a de novo visuomotor mapping that cannot be solved by recalibration, only by re-aiming.",
+};
+
+let task = null, lastRecorder = null;
+const $ = (id) => document.getElementById(id);
+
+async function loadConfig(name) {
+  const res = await fetch(`./configs/${name}.json`);
+  return res.json();
+}
+
+function setDesc(name) { $("protoDesc").textContent = DESCRIPTIONS[name] ?? ""; }
+
+const plot = $("plot");
+const pctx = plot.getContext("2d");
+const angles = [];
+function drawPlot() {
+  const dpr = window.devicePixelRatio || 1;
+  plot.width = plot.clientWidth * dpr; plot.height = plot.clientHeight * dpr;
+  pctx.setTransform(dpr,0,0,dpr,0,0);
+  const w = plot.clientWidth, h = plot.clientHeight, mid = h/2;
+  pctx.clearRect(0,0,w,h);
+  pctx.strokeStyle = "#e0e7e7"; pctx.beginPath(); pctx.moveTo(0,mid); pctx.lineTo(w,mid); pctx.stroke();
+  if (!angles.length) return;
+  const maxA = Math.max(30, ...angles.map(a => Math.abs(a||0)));
+  pctx.strokeStyle = "#0e6e6b"; pctx.lineWidth = 1.6; pctx.beginPath();
+  angles.forEach((a,i) => {
+    const x = (i/(Math.max(1,angles.length-1)))*w;
+    const y = mid - ((a||0)/maxA)*(mid-8);
+    i ? pctx.lineTo(x,y) : pctx.moveTo(x,y);
+  });
+  pctx.stroke();
+}
+
+async function startRun() {
+  if (task) task.stop();
+  angles.length = 0; drawPlot();
+  const name = $("proto").value;
+  const config = await loadConfig(name);
+  const trials = buildTrials(config);
+  const meta = { participant: "demo", protocol: name, startedAt: new Date().toISOString() };
+
+  task = new ReachTask($("cv"), trials, {
+    meta,
+    onTrialEnd: (tr) => {
+      $("sTrial").textContent = `${tr.trialNum + 1} / ${trials.length}`;
+      $("sPhase").textContent = tr.phase;
+      const a = tr.summary.handAngleAtPeakVel;
+      $("sAngle").textContent = a == null ? "–" : a.toFixed(1) + "°";
+      $("sRT").textContent = isNaN(tr.summary.reactionTimeMs) ? "–" : Math.round(tr.summary.reactionTimeMs) + " ms";
+      angles.push(a); drawPlot();
+    },
+    onComplete: (rec) => {
+      lastRecorder = rec;
+      $("csvBtn").disabled = false; $("jsonBtn").disabled = false;
+    },
+  });
+  $("csvBtn").disabled = true; $("jsonBtn").disabled = true;
+  task.start();
+}
+
+function download(filename, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+$("startBtn").addEventListener("click", startRun);
+$("proto").addEventListener("change", (e) => setDesc(e.target.value));
+$("csvBtn").addEventListener("click", () => lastRecorder && download("reach_trials.csv", lastRecorder.toTrialsCSV(), "text/csv"));
+$("jsonBtn").addEventListener("click", () => lastRecorder && download("reach_data.json", lastRecorder.toJSON(), "application/json"));
+
+setDesc($("proto").value);
+window.addEventListener("resize", drawPlot);
+drawPlot();
+</script>
+</body>
+</html>

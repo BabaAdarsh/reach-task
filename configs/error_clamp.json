@@ -1,0 +1,32 @@
+{
+  "name": "Task-irrelevant error-clamp (15 deg)",
+  "seed": 2,
+  "reference": "Morehead, Taylor, Parvin & Ivry 2017; Tsay et al. 2021",
+  "instructions": "Always aim straight to the target and ignore the cursor.",
+  "phases": [
+    {
+      "name": "baseline",
+      "targets": [90],
+      "cycles": 10,
+      "order": "fixed",
+      "perturbation": { "type": "none" },
+      "feedback": "online"
+    },
+    {
+      "name": "clamp",
+      "targets": [90],
+      "cycles": 60,
+      "order": "fixed",
+      "perturbation": { "type": "clamp", "size": 15 },
+      "feedback": "online"
+    },
+    {
+      "name": "washout",
+      "targets": [90],
+      "cycles": 10,
+      "order": "fixed",
+      "perturbation": { "type": "none" },
+      "feedback": "none"
+    }
+  ]
+}
